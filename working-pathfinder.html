@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Route Finder</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            height: 100vh;
+            display: flex;
+        }
+
+        .sidebar {
+            width: 350px;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .header {
+            padding: 20px;
+            background: #000;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 22px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 12px;
+            opacity: 0.8;
+        }
+
+        .section {
+            padding: 20px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .section h3 {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        .status-box {
+            background: #f8f8f8;
+            padding: 12px;
+            border-radius: 8px;
+            border: 2px solid #e0e0e0;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .status-box.active {
+            border-color: #000;
+            background: #fff;
+            font-weight: 500;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 10px;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #000;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #333;
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .btn-danger {
+            background: #ff3b30;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #ff2d20;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .stat {
+            background: white;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #000;
+        }
+
+        .stat-label {
+            font-size: 10px;
+            color: #666;
+            text-transform: uppercase;
+        }
+
+        .json-box {
+            background: #1e1e1e;
+            border-radius: 8px;
+            padding: 12px;
+            position: relative;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .json-box pre {
+            color: #d4d4d4;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+            line-height: 1.5;
+            margin: 0;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: #007aff;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 10px;
+            cursor: pointer;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+            background: #e5e3df;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #canvas {
+            background: #e5e3df;
+            cursor: crosshair;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+
+        .legend {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 12px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            font-size: 11px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        .legend-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+            margin-right: 8px;
+            border: 1px solid #ddd;
+        }
+
+        .instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .instructions.success {
+            background: #34c759;
+            color: white;
+        }
+
+        .instructions.error {
+            background: #ff3b30;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="header">
+            <h1>🗺️ Smart Route Finder</h1>
+            <p>A* Pathfinding Visualizer</p>
+        </div>
+
+        <div class="section">
+            <h3>📍 Setup Points</h3>
+            <div class="status-box" id="startStatus">
+                🟢 Click on map to set START
+            </div>
+            <div class="status-box" id="endStatus">
+                🔴 Click on map to set END
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>🎮 Controls</h3>
+            <button class="btn btn-primary" id="findBtn" disabled>Find Path</button>
+            <button class="btn btn-secondary" id="obstacleBtn">Toggle Obstacle Mode</button>
+            <button class="btn btn-secondary" id="clearPathBtn">Clear Path</button>
+            <button class="btn btn-danger" id="resetBtn">Reset All</button>
+        </div>
+
+        <div class="section" style="background: #f8f8f8;">
+            <h3>📊 Statistics</h3>
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-value" id="pathLen">0</div>
+                    <div class="stat-label">Path</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="nodesVis">0</div>
+                    <div class="stat-label">Nodes</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="timeMs">0ms</div>
+                    <div class="stat-label">Time</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>📋 JSON Output</h3>
+            <div class="json-box">
+                <button class="copy-btn" id="copyBtn">Copy</button>
+                <pre id="jsonOut">{
+  "start": null,
+  "end": null,
+  "obstacles": [],
+  "path": [],
+  "pathLength": 0,
+  "nodesVisited": 0,
+  "executionTime": 0,
+  "algorithm": "A*"
+}</pre>
+            </div>
+        </div>
+    </div>
+
+    <div class="map-container">
+        <canvas id="canvas" width="700" height="700"></canvas>
+        
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color" style="background: #34c759;"></div>
+                <span>Start Point</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ff3b30;"></div>
+                <span>End Point</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #3a3a3c;"></div>
+                <span>Obstacles</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #007aff;"></div>
+                <span>Path</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: rgba(0,122,255,0.2);"></div>
+                <span>Explored</span>
+            </div>
+        </div>
+
+        <div class="instructions" id="instructions">
+            Click on the grid to set your start point
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const GRID_SIZE = 35;
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const CELL_SIZE = canvas.width / GRID_SIZE;
+
+        // State
+        let start = null;
+        let end = null;
+        let obstacles = [];
+        let path = [];
+        let visited = [];
+        let obstacleMode = false;
+        let isDrawing = false;
+
+        // Initialize
+        function init() {
+            drawGrid();
+            updateJSON();
+        }
+
+        // Draw grid
+        function drawGrid() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Grid lines
+            ctx.strokeStyle = '#d0cec9';
+            ctx.lineWidth = 0.5;
+            for (let i = 0; i <= GRID_SIZE; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * CELL_SIZE, 0);
+                ctx.lineTo(i * CELL_SIZE, canvas.height);
+                ctx.stroke();
+                
+                ctx.beginPath();
+                ctx.moveTo(0, i * CELL_SIZE);
+                ctx.lineTo(canvas.width, i * CELL_SIZE);
+                ctx.stroke();
+            }
+
+            // Visited cells
+            ctx.fillStyle = 'rgba(0, 122, 255, 0.15)';
+            visited.forEach(v => {
+                ctx.fillRect(v.col * CELL_SIZE + 1, v.row * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+            });
+
+            // Obstacles
+            ctx.fillStyle = '#3a3a3c';
+            obstacles.forEach(o => {
+                ctx.fillRect(o.col * CELL_SIZE + 1, o.row * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+            });
+
+            // Path
+            if (path.length > 1) {
+                ctx.strokeStyle = '#007aff';
+                ctx.lineWidth = CELL_SIZE * 0.25;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+                ctx.moveTo(path[0].col * CELL_SIZE + CELL_SIZE/2, path[0].row * CELL_SIZE + CELL_SIZE/2);
+                for (let i = 1; i < path.length; i++) {
+                    ctx.lineTo(path[i].col * CELL_SIZE + CELL_SIZE/2, path[i].row * CELL_SIZE + CELL_SIZE/2);
+                }
+                ctx.stroke();
+            }
+
+            // Start point
+            if (start) {
+                ctx.fillStyle = '#34c759';
+                ctx.beginPath();
+                ctx.arc(start.col * CELL_SIZE + CELL_SIZE/2, start.row * CELL_SIZE + CELL_SIZE/2, CELL_SIZE * 0.35, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = 'white';
+                ctx.beginPath();
+                ctx.arc(start.col * CELL_SIZE + CELL_SIZE/2, start.row * CELL_SIZE + CELL_SIZE/2, CELL_SIZE * 0.15, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // End point
+            if (end) {
+                ctx.fillStyle = '#ff3b30';
+                ctx.beginPath();
+                ctx.arc(end.col * CELL_SIZE + CELL_SIZE/2, end.row * CELL_SIZE + CELL_SIZE/2, CELL_SIZE * 0.35, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = 'white';
+                ctx.beginPath();
+                ctx.arc(end.col * CELL_SIZE + CELL_SIZE/2, end.row * CELL_SIZE + CELL_SIZE/2, CELL_SIZE * 0.15, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Get cell from mouse position
+        function getCell(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const col = Math.floor(x / CELL_SIZE);
+            const row = Math.floor(y / CELL_SIZE);
+            return { row, col };
+        }
+
+        // A* Algorithm
+        function astar() {
+            const startTime = performance.now();
+            const heuristic = (a, b) => Math.abs(a.row - b.row) + Math.abs(a.col - b.col);
+            
+            const openSet = [{ ...start, g: 0, h: heuristic(start, end), f: 0 }];
+            const closedSet = new Set();
+            const cameFrom = new Map();
+            const visitedNodes = [];
+            const obstacleSet = new Set(obstacles.map(o => `${o.row},${o.col}`));
+
+            while (openSet.length > 0) {
+                openSet.sort((a, b) => a.f - b.f);
+                const current = openSet.shift();
+                const key = `${current.row},${current.col}`;
+                
+                visitedNodes.push({ row: current.row, col: current.col });
+
+                if (current.row === end.row && current.col === end.col) {
+                    const finalPath = [];
+                    let curr = current;
+                    while (cameFrom.has(`${curr.row},${curr.col}`)) {
+                        finalPath.unshift(curr);
+                        curr = cameFrom.get(`${curr.row},${curr.col}`);
+                    }
+                    finalPath.unshift(start);
+                    
+                    return {
+                        path: finalPath,
+                        visited: visitedNodes,
+                        time: Math.round(performance.now() - startTime)
+                    };
+                }
+
+                closedSet.add(key);
+
+                const neighbors = [
+                    { row: current.row - 1, col: current.col },
+                    { row: current.row + 1, col: current.col },
+                    { row: current.row, col: current.col - 1 },
+                    { row: current.row, col: current.col + 1 }
+                ];
+
+                for (const n of neighbors) {
+                    const nKey = `${n.row},${n.col}`;
+                    
+                    if (n.row < 0 || n.row >= GRID_SIZE || n.col < 0 || n.col >= GRID_SIZE) continue;
+                    if (obstacleSet.has(nKey) || closedSet.has(nKey)) continue;
+
+                    const tentativeG = current.g + 1;
+                    const existing = openSet.find(x => x.row === n.row && x.col === n.col);
+
+                    if (!existing || tentativeG < existing.g) {
+                        n.g = tentativeG;
+                        n.h = heuristic(n, end);
+                        n.f = n.g + n.h;
+                        cameFrom.set(nKey, current);
+                        if (!existing) openSet.push(n);
+                    }
+                }
+            }
+
+            return {
+                path: [],
+                visited: visitedNodes,
+                time: Math.round(performance.now() - startTime)
+            };
+        }
+
+        // Update JSON output
+        function updateJSON() {
+            const data = {
+                start: start,
+                end: end,
+                obstacles: obstacles,
+                path: path,
+                pathLength: path.length,
+                nodesVisited: visited.length,
+                executionTime: parseInt(document.getElementById('timeMs').textContent) || 0,
+                algorithm: "A*"
+            };
+            document.getElementById('jsonOut').textContent = JSON.stringify(data, null, 2);
+        }
+
+        // Canvas click handler
+        canvas.addEventListener('mousedown', (e) => {
+            const cell = getCell(e);
+            
+            if (cell.row < 0 || cell.row >= GRID_SIZE || cell.col < 0 || cell.col >= GRID_SIZE) return;
+
+            if (!start) {
+                start = cell;
+                document.getElementById('startStatus').classList.add('active');
+                document.getElementById('startStatus').textContent = `🟢 START: Row ${cell.row}, Col ${cell.col}`;
+                document.getElementById('instructions').textContent = 'Now click to set your end point';
+            } else if (!end) {
+                end = cell;
+                document.getElementById('endStatus').classList.add('active');
+                document.getElementById('endStatus').textContent = `🔴 END: Row ${cell.row}, Col ${cell.col}`;
+                document.getElementById('findBtn').disabled = false;
+                document.getElementById('instructions').textContent = 'Ready! Click "Find Path" or add obstacles';
+            } else if (obstacleMode) {
+                isDrawing = true;
+                const exists = obstacles.some(o => o.row === cell.row && o.col === cell.col);
+                if (!exists && !(cell.row === start.row && cell.col === start.col) && 
+                    !(cell.row === end.row && cell.col === end.col)) {
+                    obstacles.push(cell);
+                }
+            }
+
+            updateJSON();
+            drawGrid();
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDrawing && obstacleMode) {
+                const cell = getCell(e);
+                if (cell.row >= 0 && cell.row < GRID_SIZE && cell.col >= 0 && cell.col < GRID_SIZE) {
+                    const exists = obstacles.some(o => o.row === cell.row && o.col === cell.col);
+                    if (!exists && !(cell.row === start.row && cell.col === start.col) && 
+                        !(cell.row === end.row && cell.col === end.col)) {
+                        obstacles.push(cell);
+                        drawGrid();
+                    }
+                }
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            isDrawing = false;
+        });
+
+        // Button handlers
+        document.getElementById('findBtn').addEventListener('click', async () => {
+            if (!start || !end) return;
+            
+            document.getElementById('findBtn').disabled = true;
+            document.getElementById('instructions').textContent = 'Finding path...';
+            
+            path = [];
+            visited = [];
+            
+            const result = astar();
+            
+            // Animate
+            for (let i = 0; i < result.visited.length; i++) {
+                visited.push(result.visited[i]);
+                drawGrid();
+                await new Promise(r => setTimeout(r, 8));
+            }
+            
+            path = result.path;
+            
+            if (path.length > 0) {
+                document.getElementById('instructions').textContent = `Path found! ${path.length} steps`;
+                document.getElementById('instructions').className = 'instructions success';
+                document.getElementById('pathLen').textContent = path.length;
+                document.getElementById('nodesVis').textContent = result.visited.length;
+                document.getElementById('timeMs').textContent = result.time + 'ms';
+            } else {
+                document.getElementById('instructions').textContent = 'No path found!';
+                document.getElementById('instructions').className = 'instructions error';
+            }
+            
+            updateJSON();
+            drawGrid();
+            document.getElementById('findBtn').disabled = false;
+        });
+
+        document.getElementById('obstacleBtn').addEventListener('click', () => {
+            obstacleMode = !obstacleMode;
+            const btn = document.getElementById('obstacleBtn');
+            if (obstacleMode) {
+                btn.style.background = '#007aff';
+                btn.style.color = 'white';
+                btn.textContent = 'Obstacle Mode: ON';
+                document.getElementById('instructions').textContent = 'Click and drag to draw obstacles';
+            } else {
+                btn.style.background = '#f0f0f0';
+                btn.style.color = '#333';
+                btn.textContent = 'Toggle Obstacle Mode';
+                document.getElementById('instructions').textContent = 'Obstacle mode OFF';
+            }
+        });
+
+        document.getElementById('clearPathBtn').addEventListener('click', () => {
+            path = [];
+            visited = [];
+            document.getElementById('pathLen').textContent = '0';
+            document.getElementById('nodesVis').textContent = '0';
+            document.getElementById('timeMs').textContent = '0ms';
+            document.getElementById('instructions').textContent = 'Path cleared';
+            document.getElementById('instructions').className = 'instructions';
+            updateJSON();
+            drawGrid();
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            start = null;
+            end = null;
+            obstacles = [];
+            path = [];
+            visited = [];
+            obstacleMode = false;
+            
+            document.getElementById('startStatus').classList.remove('active');
+            document.getElementById('startStatus').textContent = '🟢 Click on map to set START';
+            document.getElementById('endStatus').classList.remove('active');
+            document.getElementById('endStatus').textContent = '🔴 Click on map to set END';
+            document.getElementById('findBtn').disabled = true;
+            document.getElementById('obstacleBtn').style.background = '#f0f0f0';
+            document.getElementById('obstacleBtn').style.color = '#333';
+            document.getElementById('obstacleBtn').textContent = 'Toggle Obstacle Mode';
+            document.getElementById('pathLen').textContent = '0';
+            document.getElementById('nodesVis').textContent = '0';
+            document.getElementById('timeMs').textContent = '0ms';
+            document.getElementById('instructions').textContent = 'Click on the grid to set your start point';
+            document.getElementById('instructions').className = 'instructions';
+            
+            updateJSON();
+            drawGrid();
+        });
+
+        document.getElementById('copyBtn').addEventListener('click', () => {
+            const text = document.getElementById('jsonOut').textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                document.getElementById('copyBtn').textContent = 'Copied!';
+                setTimeout(() => {
+                    document.getElementById('copyBtn').textContent = 'Copy';
+                }, 2000);
+            });
+        });
+
+        // Initialize
+        init();
+    </script>
+</body>
+</html>
